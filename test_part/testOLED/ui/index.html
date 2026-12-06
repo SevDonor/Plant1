@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A.Plant · Test 2× OLED + Chuyển Động (ESP32 30-Pin)</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #131c31;
+      --card-2: #1a2540;
+      --border: #2b3a59;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 22px;
+      background: #0f172a;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand h1 { margin: 0; font-size: 17px; letter-spacing: 0.3px; }
+    .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .conn-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    select, button {
+      font: inherit;
+      font-size: 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      padding: 7px 12px;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: #0284c7; border-color: #38bdf8; font-weight: 600; }
+    button.primary:hover { background: #0369a1; }
+    button.danger { background: #7f1d1d; border-color: #ef4444; }
+    button.active { background: #0ea5e9; color: #082f49; border-color: #7dd3fc; font-weight: 700; }
+    button.life-on { background: #16a34a; color: #052e16; border-color: #86efac; font-weight: 700; }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .dot.err { background: var(--err); }
+
+    main {
+      display: grid;
+      grid-template-columns: 370px 1fr;
+      gap: 18px;
+      padding: 18px 22px;
+      max-width: 1480px;
+      margin: 0 auto;
+    }
+    @media (max-width: 960px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .panel h2 {
+      margin: 0 0 12px;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .stage-box {
+      background: #05070b;
+      border: 1px solid #26334d;
+      border-radius: 14px;
+      padding: 18px 14px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 18px;
+    }
+    .oled-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .oled-screen img {
+      width: 128px;
+      height: 256px;
+      image-rendering: pixelated;
+      background: #000;
+      border: 2px solid #334155;
+      border-radius: 8px;
+    }
+    .oled-screen span { font-size: 11px; color: var(--muted); font-family: Consolas, monospace; }
+
+    .stage-caption {
+      text-align: center;
+      margin-top: 12px;
+    }
+    .stage-caption .title { font-size: 16px; font-weight: 700; }
+    .stage-caption .sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+    .nav-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .ctrl-group {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .ctrl-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    input[type="range"] { flex: 1; accent-color: var(--accent); }
+
+    .wiring {
+      margin-top: 14px;
+      padding: 10px 12px;
+      background: #0d1526;
+      border: 1px dashed #334155;
+      border-radius: 10px;
+      font-size: 12px;
+      line-height: 1.6;
+      color: var(--muted);
+      font-family: Consolas, monospace;
+    }
+    .wiring b { color: var(--text); }
+
+    .style-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .style-tab {
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .expr-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+      gap: 10px;
+    }
+    .expr-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 8px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      text-align: center;
+      transition: transform 0.08s ease, border-color 0.12s ease;
+    }
+    .expr-btn:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+    .expr-btn.selected {
+      border-color: var(--accent);
+      background: #0c243c;
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .expr-btn.fallback { opacity: 0.78; }
+    .thumb-pair {
+      display: flex;
+      gap: 6px;
+      padding: 6px;
+      background: #05070b;
+      border-radius: 8px;
+    }
+    .thumb-pair img {
+      width: 44px;
+      height: 88px;
+      image-rendering: pixelated;
+      background: #000;
+      border: 1px solid #26334d;
+      border-radius: 4px;
+    }
+    .expr-name { font-size: 13px; font-weight: 600; color: var(--text); }
+    .expr-tag {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: #1e293b;
+      color: var(--muted);
+    }
+    .expr-tag.native { background: #0c4a6e; color: #7dd3fc; }
+
+    #logBox {
+      margin-top: 12px;
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      color: #93c5fd;
+      background: #070c17;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 8px 10px;
+      min-height: 36px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>A.Plant · Test 2× OLED SSD1309 + Chuyển Động Sống Động (ESP32 30 Chân)</h1>
+      <p>Stream hoạt ảnh 12-frame 1-bit đơn sắc (64×128 · Lớn ~1.75×) · 2 Bus I2C độc lập (cùng 0x3C)</p>
+    </div>
+    <div class="conn-bar">
+      <select id="portSelect"><option value="">-- Đang quét COM --</option></select>
+      <button id="btnRefresh" title="Quét lại cổng COM">↻ Quét</button>
+      <button id="btnConnect" class="primary">Kết nối</button>
+      <span class="pill"><span id="dotConn" class="dot"></span><span id="lblConn">Chưa kết nối</span></span>
+      <span class="pill"><span id="dotL" class="dot"></span>OLED Trái</span>
+      <span class="pill"><span id="dotR" class="dot"></span>OLED Phải</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- LEFT: LIVE DUAL OLED PREVIEW & HARDWARE CONTROLS -->
+    <section class="panel">
+      <h2>
+        <span>Màn Hình Thực Tế (Live Motion)</span>
+        <span id="lblPairCode" style="font-family:Consolas,monospace;color:#38bdf8;">aura/normal</span>
+      </h2>
+
+      <div class="stage-box">
+        <div class="oled-screen">
+          <img id="liveL" src="" alt="OLED Left" />
+          <span>TRÁI · GPIO 21/22</span>
+        </div>
+        <div class="oled-screen">
+          <img id="liveR" src="" alt="OLED Right" />
+          <span>PHẢI · GPIO 25/26</span>
+        </div>
+      </div>
+
+      <div class="stage-caption">
+        <div class="title" id="lblExprTitle">Bình thường (NORMAL)</div>
+        <div class="sub" id="lblExprSub">Liếc trái/phải + chớp mắt tự nhiên (12 frames)</div>
+      </div>
+
+      <div class="nav-row">
+        <button id="btnPrev">◀ Trước</button>
+        <button id="btnAuto">▶ Tự đổi</button>
+        <button id="btnNext">Tiếp ▶</button>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-row">
+          <span>Chuyển động (12 frames):</span>
+          <div style="display:flex;gap:6px;">
+            <button id="btnAnim" class="active">✨ Chuyển động: BẬT</button>
+            <select id="selSpeed" title="Tốc độ hoạt ảnh">
+              <option value="0.6">0.6× Chậm</option>
+              <option value="1" selected>1.0× Chuẩn</option>
+              <option value="1.4">1.4× Nhanh</option>
+              <option value="1.8">1.8× Rất nhanh</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="ctrl-row">
+          <button id="btnPetLife" style="width:100%;">🐾 Chế độ Thú Cưng Tự Sống (Tự chớp mắt · Nháy mắt · Vui vẻ)</button>
+        </div>
+
+        <div class="ctrl-row">
+          <span>Xoay màn Trái / Phải:</span>
+          <div style="display:flex;gap:6px;">
+            <button id="btnRotL" title="Đảo góc xoay OLED Trái 90° ↔ 270°">L: 90°</button>
+            <button id="btnRotR" title="Đảo góc xoay OLED Phải 270° ↔ 90°">R: 270°</button>
+          </div>
+        </div>
+
+        <div class="ctrl-row">
+          <span>Độ sáng:</span>
+          <input id="rngContrast" type="range" min="10" max="255" value="207" />
+          <span id="lblContrast" style="width:30px;text-align:right;font-family:Consolas,monospace;">207</span>
+        </div>
+
+        <div class="ctrl-row">
+          <button id="btnTest" style="flex:1;">📐 Test khung L/R</button>
+          <button id="btnInvert" style="flex:1;">◐ Đảo màu</button>
+          <button id="btnClear" class="danger" style="flex:1;">⏻ Tắt đen</button>
+        </div>
+      </div>
+
+      <div id="logBox">Sẵn sàng. Chế độ chuyển động 12-frame đang BẬT.</div>
+
+      <div class="wiring">
+        <b>Sơ đồ nối 4 chân I2C (ESP32 30 chân · cùng 0x3C):</b><br/>
+        • OLED Trái (Wire) : <b>SDA → GPIO 21</b> · <b>SCL → GPIO 22</b><br/>
+        • OLED Phải (Wire1): <b>SDA → GPIO 25</b> · <b>SCL → GPIO 26</b><br/>
+        • Nguồn chung      : <b>VCC → 3.3V</b> · <b>GND → GND</b>
+      </div>
+    </section>
+
+    <!-- RIGHT: STYLE TABS + EXPRESSION BUTTONS -->
+    <section class="panel">
+      <h2>
+        <span>Chọn Style & Biểu Cảm (Có Hoạt Ảnh Động)</span>
+        <span id="lblCount" style="color:#38bdf8;"></span>
+      </h2>
+
+      <div id="styleTabs" class="style-tabs"></div>
+
+      <div class="filter-bar">
+        <span id="lblStyleDesc"></span>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" id="chkOnlyNative" />
+          Chỉ hiện biểu cảm riêng của Style này
+        </label>
+      </div>
+
+      <div id="exprGrid" class="expr-grid"></div>
+    </section>
+  </main>
+
+  <script>
+    const EXPR_LABELS = {
+      normal:    "Bình thường",
+      happy:     "Vui vẻ (^ ‿ ^)",
+      wink:      "Nháy mắt",
+      love:      "Yêu thích (♥_♥)",
+      starry:    "Lấp lánh (✦_✦)",
+      listening: "Nghe nhạc / Mic",
+      thinking:  "AI Suy nghĩ (-_-)",
+      thirsty:   "Khát / Cạn (><)",
+      sad:       "Buồn khóc (T_T)",
+      angry:     "Giận / Tập trung",
+      dizzy:     "Chóng mặt (@_@)",
+      sleep:     "Ngủ tắt mắt (0mA)"
+    };
+    const EXPR_MOTION_DESC = {
+      normal:    "Đứng yên · Lâu lâu chớp mắt tự nhiên (~4 giây/lần)",
+      happy:     "Mắt cười nảy đàn hồi lên xuống",
+      wink:      "Mắt phải nháy tinh nghịch + nảy nhẹ",
+      love:      "Trái tim đập nhịp kép (lub-dub)",
+      starry:    "Sao 4 cánh co giãn + sao con lấp lánh ở góc",
+      listening: "5 cột sóng nhạc EQ nhảy + mắt nhún theo nhịp",
+      thinking:  "3 chấm chạy sóng loading + mắt nheo suy tư",
+      thirsty:   "Mắt > < co rút run rẩy cầu cứu",
+      sad:       "Mắt rưng rưng + giọt nước mắt rơi xuống",
+      angry:     "Mắt xếch gằn sâu + rung giận dữ",
+      dizzy:     "Vòng xoáy + đồng tử xoay tròn ngược chiều L/R",
+      sleep:     "Tắt đen hoàn toàn 0mA"
+    };
+    const ALL_EXPRS = Object.keys(EXPR_LABELS);
+
+    let manifest = null;
+    let currentStyle = "aura";
+    let currentExpr = "normal";
+    let rotL = 90;
+    let rotR = 270;
+    let animate = true;
+    let speed = 1.0;
+    let inverted = false;
+    let connected = false;
+    let autoTimer = null;
+    let petLifeTimer = null;
+
+    const $ = (id) => document.getElementById(id);
+    const log = (msg) => { $("logBox").textContent = `[${new Date().toLocaleTimeString()}] ${msg}`; };
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, {
+        headers: { "Content-Type": "application/json" },
+        ...opts
+      });
+      return res.json();
+    }
+
+    function getVisibleExprs(style) {
+      const nativeSet = new Set(Object.keys(manifest.styles[style].expressions));
+      if (style === "aura" || !$("chkOnlyNative").checked) return ALL_EXPRS;
+      return ALL_EXPRS.filter((e) => nativeSet.has(e));
+    }
+
+    function resolveEntry(style, expr) {
+      const st = manifest.styles[style];
+      if (st.expressions[expr]) return { style, expr, entry: st.expressions[expr], native: true };
+      const fb = manifest.spec.fallback_style;
+      return { style: fb, expr, entry: manifest.styles[fb].expressions[expr], native: false };
+    }
+
+    function imgPath(entry, side) {
+      if (animate && entry[`gif_${side}`]) return "/assets/" + entry[`gif_${side}`];
+      return "/assets/" + entry[`png_${side}`];
+    }
+
+    function renderStyleTabs() {
+      const wrap = $("styleTabs");
+      wrap.innerHTML = "";
+      for (const [key, data] of Object.entries(manifest.styles)) {
+        const btn = document.createElement("button");
+        btn.className = "style-tab" + (key === currentStyle ? " active" : "");
+        const count = Object.keys(data.expressions).length;
+        btn.textContent = `${data.label} (${count})`;
+        btn.onclick = () => {
+          currentStyle = key;
+          const vis = getVisibleExprs(currentStyle);
+          if (!vis.includes(currentExpr)) currentExpr = vis[0];
+          renderStyleTabs();
+          renderGrid();
+          sendExpression(currentStyle, currentExpr);
+        };
+        wrap.appendChild(btn);
+      }
+    }
+
+    function renderGrid() {
+      const grid = $("exprGrid");
+      grid.innerHTML = "";
+      const st = manifest.styles[currentStyle];
+      $("lblStyleDesc").textContent = `${st.label} — ${st.description}`;
+
+      const list = getVisibleExprs(currentStyle);
+      $("lblCount").textContent = `${list.length} biểu cảm (${animate ? "Đang bật hoạt ảnh 12-frame" : "Ảnh tĩnh"})`;
+
+      for (const expr of list) {
+        const r = resolveEntry(currentStyle, expr);
+        const btn = document.createElement("button");
+        btn.className = "expr-btn" + (expr === currentExpr ? " selected" : "") + (!r.native ? " fallback" : "");
+        btn.innerHTML = `
+          <div class="thumb-pair">
+            <img src="${imgPath(r.entry, "L")}" alt="${expr} L" />
+            <img src="${imgPath(r.entry, "R")}" alt="${expr} R" />
+          </div>
+          <div class="expr-name">${EXPR_LABELS[expr]}</div>
+          <span class="expr-tag ${r.native ? "native" : ""}">
+            ${r.native ? `${currentStyle.toUpperCase()} · ${expr.toUpperCase()}` : `Dùng chung Style 1`}
+          </span>
+        `;
+        btn.onclick = () => sendExpression(currentStyle, expr);
+        grid.appendChild(btn);
+      }
+    }
+
+    async function sendExpression(style, expr) {
+      currentStyle = style;
+      currentExpr = expr;
+      const r = resolveEntry(style, expr);
+      $("liveL").src = imgPath(r.entry, "L");
+      $("liveR").src = imgPath(r.entry, "R");
+      $("lblPairCode").textContent = `${r.style}/${r.expr}`;
+      $("lblExprTitle").textContent = `${EXPR_LABELS[expr]} (${expr.toUpperCase()})`;
+      $("lblExprSub").textContent = EXPR_MOTION_DESC[expr] || "";
+      renderGrid();
+
+      const resp = await api("/api/show", {
+        method: "POST",
+        body: JSON.stringify({ style, expr, rot_l: rotL, rot_r: rotR })
+      });
+      if (resp.streamed) {
+        log(`Đang stream ${animate ? "hoạt ảnh 12-frame" : "ảnh tĩnh"} ${r.style}/${r.expr} lên 2 màn OLED`);
+      } else if (connected) {
+        log(`Lỗi stream: ${resp.reply || resp.error || "không phản hồi"}`);
+      } else {
+        log(`Đang xem trước hoạt ảnh ${r.style}/${r.expr} (${EXPR_MOTION_DESC[expr]})`);
+      }
+    }
+
+    function stepExpr(delta) {
+      const list = getVisibleExprs(currentStyle);
+      const idx = list.indexOf(currentExpr);
+      const next = list[(idx + delta + list.length) % list.length];
+      sendExpression(currentStyle, next);
+    }
+
+    async function refreshStatus() {
+      const st = await api("/api/status");
+      connected = st.connected;
+      animate = st.animate;
+      speed = st.speed;
+      $("btnAnim").textContent = animate ? "✨ Chuyển động: BẬT" : "⏸ Chuyển động: TẮT";
+      $("btnAnim").className = animate ? "active" : "";
+
+      const sel = $("portSelect");
+      const prev = sel.value || st.port;
+      sel.innerHTML = "";
+      if (!st.ports.length) {
+        sel.innerHTML = '<option value="">-- Không thấy cổng COM --</option>';
+      } else {
+        for (const p of st.ports) {
+          const opt = document.createElement("option");
+          opt.value = p.device;
+          opt.textContent = `${p.device} — ${p.description}`;
+          if (p.device === prev) opt.selected = true;
+          sel.appendChild(opt);
+        }
+      }
+      $("dotConn").className = "dot " + (connected ? "ok" : "");
+      $("lblConn").textContent = connected ? `Đã nối ${st.port}` : "Chưa kết nối";
+      $("btnConnect").textContent = connected ? "Ngắt kết nối" : "Kết nối";
+      $("btnConnect").className = connected ? "danger" : "primary";
+
+      $("dotL").className = "dot " + (connected ? (st.hw.oled_l ? "ok" : "err") : "");
+      $("dotR").className = "dot " + (connected ? (st.hw.oled_r ? "ok" : "err") : "");
+    }
+
+    $("btnRefresh").onclick = refreshStatus;
+    $("btnConnect").onclick = async () => {
+      if (connected) {
+        await api("/api/disconnect", { method: "POST" });
+        log("Đã ngắt kết nối cổng COM.");
+        await refreshStatus();
+        return;
+      }
+      const port = $("portSelect").value;
+      if (!port) { log("Chưa có cổng COM nào được chọn."); return; }
+      log(`Đang kết nối ${port} @ 460800...`);
+      const res = await api("/api/connect", { method: "POST", body: JSON.stringify({ port, baud: 460800 }) });
+      if (res.ok) {
+        log(`Kết nối thành công ${port}! Đang stream hoạt ảnh trực tiếp xuống 2 màn OLED.`);
+        await refreshStatus();
+        await sendExpression(currentStyle, currentExpr);
+      } else {
+        log(`Kết nối thất bại: ${res.error}`);
+      }
+    };
+
+    $("btnAnim").onclick = async () => {
+      animate = !animate;
+      $("btnAnim").textContent = animate ? "✨ Chuyển động: BẬT" : "⏸ Chuyển động: TẮT";
+      $("btnAnim").className = animate ? "active" : "";
+      await api("/api/anim", { method: "POST", body: JSON.stringify({ animate, speed }) });
+      await sendExpression(currentStyle, currentExpr);
+    };
+
+    $("selSpeed").onchange = async (e) => {
+      speed = parseFloat(e.target.value) || 1.0;
+      await api("/api/anim", { method: "POST", body: JSON.stringify({ animate, speed }) });
+      log(`Đã đổi tốc độ chuyển động = ${speed}×`);
+    };
+
+    $("btnPetLife").onclick = () => {
+      if (petLifeTimer) {
+        clearTimeout(petLifeTimer);
+        petLifeTimer = null;
+        $("btnPetLife").className = "";
+        $("btnPetLife").textContent = "🐾 Chế độ Thú Cưng Tự Sống (Tự chớp mắt · Nháy mắt · Vui vẻ)";
+        log("Đã tắt chế độ Thú Cưng Tự Sống.");
+        return;
+      }
+      $("btnPetLife").className = "life-on";
+      $("btnPetLife").textContent = "🐾 Đang BẬT Thú Cưng Tự Sống (Bấm để dừng)";
+      log("Đã bật Thú Cưng Tự Sống: mắt sẽ tự liếc, chớp mắt và thỉnh thoảng nháy mắt / vui vẻ!");
+
+      const reactions = ["wink", "happy", "listening", "starry", "love"];
+      const tick = () => {
+        if (!petLifeTimer) return;
+        if (currentExpr !== "normal") {
+          sendExpression(currentStyle, "normal");
+          petLifeTimer = setTimeout(tick, 4200 + Math.random() * 2500);
+        } else {
+          const pick = reactions[Math.floor(Math.random() * reactions.length)];
+          sendExpression(currentStyle, pick);
+          petLifeTimer = setTimeout(tick, 2200);
+        }
+      };
+      sendExpression(currentStyle, "normal");
+      petLifeTimer = setTimeout(tick, 4500);
+    };
+
+    $("btnPrev").onclick = () => stepExpr(-1);
+    $("btnNext").onclick = () => stepExpr(1);
+    $("btnAuto").onclick = () => {
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        $("btnAuto").textContent = "▶ Tự đổi";
+        $("btnAuto").className = "";
+        log("Đã dừng tự động đổi biểu cảm.");
+      } else {
+        $("btnAuto").textContent = "⏸ Dừng";
+        $("btnAuto").className = "active";
+        log("Đang tự động đổi biểu cảm mỗi 2.5 giây...");
+        autoTimer = setInterval(() => stepExpr(1), 2500);
+      }
+    };
+
+    $("btnRotL").onclick = () => {
+      rotL = rotL === 90 ? 270 : 90;
+      $("btnRotL").textContent = `L: ${rotL}°`;
+      sendExpression(currentStyle, currentExpr);
+    };
+    $("btnRotR").onclick = () => {
+      rotR = rotR === 270 ? 90 : 270;
+      $("btnRotR").textContent = `R: ${rotR}°`;
+      sendExpression(currentStyle, currentExpr);
+    };
+
+    $("rngContrast").oninput = (e) => { $("lblContrast").textContent = e.target.value; };
+    $("rngContrast").onchange = async (e) => {
+      const r = await api("/api/cmd", { method: "POST", body: JSON.stringify({ cmd: `CONTRAST:${e.target.value}` }) });
+      log(r.ok ? `Đặt độ sáng = ${e.target.value}` : r.error);
+    };
+
+    $("btnTest").onclick = async () => {
+      const r = await api("/api/cmd", { method: "POST", body: JSON.stringify({ cmd: "TEST" }) });
+      log(r.ok ? "Đã gửi khung test căn chỉnh L/R lên 2 màn OLED." : r.error);
+    };
+    $("btnInvert").onclick = async () => {
+      inverted = !inverted;
+      const r = await api("/api/cmd", { method: "POST", body: JSON.stringify({ cmd: `INVERT:${inverted ? 1 : 0}` }) });
+      $("btnInvert").className = inverted ? "active" : "";
+      log(r.ok ? `Đảo màu OLED: ${inverted ? "BẬT" : "TẮT"}` : r.error);
+    };
+    $("btnClear").onclick = async () => {
+      const r = await api("/api/cmd", { method: "POST", body: JSON.stringify({ cmd: "CLEAR" }) });
+      log(r.ok ? "Đã tắt đen cả 2 màn OLED (0mA)." : r.error);
+    };
+    $("chkOnlyNative").onchange = () => renderGrid();
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft") stepExpr(-1);
+      else if (e.key === "ArrowRight") stepExpr(1);
+    });
+
+    (async () => {
+      manifest = await api("/api/manifest");
+      renderStyleTabs();
+      renderGrid();
+      await refreshStatus();
+      await sendExpression("aura", "normal");
+    })();
+  </script>
+</body>
+</html>

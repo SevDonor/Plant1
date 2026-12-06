@@ -1,0 +1,38 @@
+[
+  {
+    "name": "Mặc định ESP32-S3 (APLANT_UNIFIED_v2.0)",
+    "soil_type": "Mặc định Firmware",
+    "dry_adc": 3200,
+    "wet_adc": 1100,
+    "threshold_pct": 30,
+    "notes": "Mốc gốc trong NVS của firmware hợp nhất APLANT_UNIFIED_v2.0.",
+    "updated_at": "2026-11-27 18:30:00"
+  },
+  {
+    "name": "Đất trộn Perlite / Cây để bàn",
+    "soil_type": "Đất tơi xốp",
+    "dry_adc": 2950,
+    "wet_adc": 1250,
+    "threshold_pct": 35,
+    "notes": "Phù hợp cây cảnh để bàn trong nhà (Trầu bà, Kim ngân, Lưỡi hổ).",
+    "updated_at": "2026-11-27 18:30:00"
+  },
+  {
+    "name": "Sen đá / Xương rồng (Ưa khô)",
+    "soil_type": "Đất thoát nước nhanh",
+    "dry_adc": 3100,
+    "wet_adc": 1300,
+    "threshold_pct": 20,
+    "notes": "Ngưỡng tưới thấp để tránh úng rễ cây mọng nước.",
+    "updated_at": "2026-11-27 18:30:00"
+  },
+  {
+    "name": "Giá thể Xơ dừa (Giữ ẩm cao)",
+    "soil_type": "Xơ dừa / Mùn ẩm",
+    "dry_adc": 2850,
+    "wet_adc": 1150,
+    "threshold_pct": 40,
+    "notes": "Mốc ướt/khô dịch chuyển nhẹ do điện dung nền giá thể ẩm.",
+    "updated_at": "2026-11-27 18:30:00"
+  }
+]

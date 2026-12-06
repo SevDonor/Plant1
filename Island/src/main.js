@@ -867,6 +867,7 @@ window.addEventListener("pointerdown", () => {
 let keepMiniLyricsOnCollapse = false;
 
 function getClosedState() {
+  if (window.__aplantSyncActive) return "pet";
   if (
     keepMiniLyricsOnCollapse &&
     settings.miniLyricsBar !== false &&
@@ -933,6 +934,7 @@ async function fetchCalendarAgenda() {
 }
 
 function getActiveLiveActivity() {
+  if (window.__aplantSyncActive && window.__aplantLiveActivity) return window.__aplantLiveActivity;
   if (settings.liveActivity === false) return null;
   const mtg = findNextCalendarMeeting();
   if (mtg) {
@@ -1023,6 +1025,9 @@ function updateLiveActivityPill() {
       badge.classList.toggle("kind-dl", liveActivityActive.kind === "dl");
       badge.classList.toggle("kind-send", liveActivityActive.kind === "send");
       badge.classList.toggle("kind-meeting", liveActivityActive.kind === "meeting");
+      badge.classList.toggle("kind-plant", liveActivityActive.kind === "plant");
+      badge.classList.toggle("kind-plant-water", liveActivityActive.kind === "plant-water");
+      badge.classList.toggle("kind-plant-danger", liveActivityActive.kind === "plant-danger");
       badge.title = liveActivityActive.title;
       badge.dataset.targetPage = liveActivityActive.targetPage;
       if (icoEl && icoEl.textContent !== liveActivityActive.icon) icoEl.textContent = liveActivityActive.icon;
@@ -1041,6 +1046,11 @@ function updateLiveActivityPill() {
 
 document.getElementById("petLiveActivityBadge")?.addEventListener("click", (e) => {
   e.stopPropagation();
+  if (window.__aplantSyncActive && typeof window.aplantSendCommand === "function") {
+    playTone("tick");
+    window.aplantSendCommand("FOCUS_APP");
+    return;
+  }
   const target = e.currentTarget.dataset.targetPage || "pomo";
   playTone("tick");
   openNotch(target);
@@ -2424,6 +2434,7 @@ function triggerPetExpression(mood, emoteText = "", bubbleText = "", durationMs 
 }
 
 function updatePetMood() {
+  if (window.__aplantSyncActive) return;
   const prof = getActivePetProfile();
   syncPetAvatarAndTitle();
 
@@ -2501,7 +2512,7 @@ mn.addEventListener("pointermove", (e) => {
   const now = performance.now();
 
   // 1. Ánh mắt liếc theo con trỏ chuột mượt mà (cache getBoundingClientRect tránh Reflow)
-  if (now - lastCursorTrackAt > 28) {
+  if (!window.__aplantSyncActive && now - lastCursorTrackAt > 28) {
     lastCursorTrackAt = now;
     if (!cachedMnRect || now - cachedMnRectAt > 250) {
       cachedMnRect = mn.getBoundingClientRect();
@@ -2548,6 +2559,7 @@ mn.addEventListener("pointermove", (e) => {
 });
 
 setInterval(() => {
+  if (window.__aplantSyncActive) return;
   // Khi đang ngủ và không phát nhạc, bỏ qua cập nhật DOM để CPU nghỉ hoàn toàn (0.0%)
   if (idleTicks > 6 && !mediaState.playing && !pomoRunning && !isExpanded && !activeTempMood) {
     return;

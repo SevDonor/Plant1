@@ -1,0 +1,93 @@
+/* External Hot-Reloadable Theme for Island Dynamic Notch (served from d:\A.Plant\eye_themes\island_theme.css) */
+
+.mn.aplant-themed[data-pet] :is(.l-pet, .l-both) .ambient {
+  height: 100% !important;
+  opacity: clamp(0.15, var(--aplant-glow-int, 1), 1) !important;
+  background: linear-gradient(
+    90deg,
+    var(--aplant-aurora-l, #14B8FF) 0%,
+    var(--aplant-aurora-m, #2563EB) 50%,
+    var(--aplant-aurora-r, #6D28D9) 100%
+  ) !important;
+  -webkit-mask: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.96) 0%,
+    rgba(0, 0, 0, 0.62) 28%,
+    rgba(0, 0, 0, 0.16) 62%,
+    transparent 88%
+  ) !important;
+  mask: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.96) 0%,
+    rgba(0, 0, 0, 0.62) 28%,
+    rgba(0, 0, 0, 0.16) 62%,
+    transparent 88%
+  ) !important;
+  transition: background 0.45s ease, opacity 0.35s ease, filter 0.35s ease !important;
+}
+
+.mn.aplant-themed[data-pet] :is(.l-pet .eye, .mp-face .mp-eye, .hdr-live .mp-eye) {
+  background: var(--aplant-eye, #FFFFFF) !important;
+  box-shadow:
+    0 0 7px 1px var(--aplant-eye, #FFFFFF),
+    0 0 16px 3px var(--aplant-glow, #38BDF8) !important;
+  transition: background 0.35s ease, box-shadow 0.35s ease, transform 0.25s ease !important;
+}
+
+.mn.aplant-themed[data-mood="sleep"][data-pet] :is(.l-pet, .l-both) .ambient {
+  opacity: 0.12 !important;
+}
+
+@keyframes aplant-glow-up-eyes {
+  0% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  32% {
+    transform: scale(1.22);
+    filter: brightness(1.6) drop-shadow(0 0 10px var(--aplant-glow, #38BDF8));
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes aplant-glow-up-ambient {
+  0% {
+    filter: brightness(1) saturate(1);
+    opacity: clamp(0.15, var(--aplant-glow-int, 1), 1);
+  }
+  30% {
+    filter: brightness(1.65) saturate(1.45);
+    opacity: 1;
+  }
+  100% {
+    filter: brightness(1) saturate(1);
+    opacity: clamp(0.15, var(--aplant-glow-int, 1), 1);
+  }
+}
+
+@keyframes aplant-glow-up-shell {
+  0% {
+    box-shadow: 0 0 0 0 rgba(56, 189, 248, 0);
+  }
+  35% {
+    box-shadow: 0 0 22px 3px var(--aplant-glow, #38BDF8);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(56, 189, 248, 0);
+  }
+}
+
+.mn.aplant-themed.aplant-glow-up {
+  animation: aplant-glow-up-shell 0.95s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.mn.aplant-themed.aplant-glow-up :is(.l-pet, .l-both) .ambient {
+  animation: aplant-glow-up-ambient 0.95s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.mn.aplant-themed.aplant-glow-up :is(.l-pet .eye, .mp-face .mp-eye) {
+  animation: aplant-glow-up-eyes 0.95s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}

@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>A.Plant · ESP32-S3 Full Hardware Test Bench</title>
+<style>
+  :root {
+    --bg: #0b1116;
+    --panel: #121b23;
+    --panel-2: #17232d;
+    --border: #243544;
+    --text: #e6f0f7;
+    --muted: #8aa0b2;
+    --green: #22c55e;
+    --teal: #14b8a6;
+    --blue: #38bdf8;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --purple: #a78bfa;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  /* Header */
+  header {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(11, 17, 22, 0.94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; margin-right: auto; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); box-shadow: 0 0 8px var(--red); }
+  .dot.on { background: var(--green); box-shadow: 0 0 10px var(--green); }
+  select, input[type="text"], input[type="number"] {
+    background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 9px; font-size: 12.5px; outline: none;
+  }
+  select:focus, input:focus { border-color: var(--blue); }
+  button {
+    background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 11px; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: 0.12s;
+  }
+  button:hover { border-color: var(--blue); background: #1d2c39; }
+  button:active { transform: translateY(1px); }
+  button.primary { background: #0e7490; border-color: #22d3ee; }
+  button.primary:hover { background: #155e75; }
+  button.ok { background: #15803d; border-color: #4ade80; }
+  button.ok:hover { background: #166534; }
+  button.warn { background: #b45309; border-color: #fbbf24; }
+  button.warn:hover { background: #92400e; }
+  button.danger { background: #b91c1c; border-color: #f87171; }
+  button.danger:hover { background: #991b1b; }
+  button.active { background: #1d4ed8; border-color: #60a5fa; }
+  button.sm { padding: 4px 8px; font-size: 11.5px; }
+
+  /* Layout */
+  .wrap { max-width: 1580px; margin: 0 auto; padding: 14px 16px 28px; display: flex; flex-direction: column; gap: 14px; }
+  .hw-strip {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  }
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+    background: #1b2733; border: 1px solid var(--border); color: var(--muted);
+  }
+  .badge.ok { color: #86efac; border-color: #166534; background: rgba(34,197,94,0.12); }
+  .badge.err { color: #fca5a5; border-color: #991b1b; background: rgba(239,68,68,0.12); }
+  .badge.info { color: #7dd3fc; border-color: #075985; background: rgba(56,189,248,0.12); }
+  .badge.warn { color: #fde68a; border-color: #92400e; background: rgba(245,158,11,0.14); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(430px, 1fr));
+    gap: 14px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    border-bottom: 1px solid var(--border); padding-bottom: 8px;
+  }
+  .card-title { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 7px; }
+  .sub { font-size: 11.5px; color: var(--muted); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 8px; }
+  .kpi {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px;
+    padding: 8px 10px;
+  }
+  .kpi .lbl { font-size: 11px; color: var(--muted); }
+  .kpi .val { font-size: 18px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .kpi .unit { font-size: 11px; color: var(--muted); font-weight: 500; }
+
+  .bar { height: 10px; background: #0c141b; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+  .bar > div { height: 100%; width: 0%; background: linear-gradient(90deg, #0ea5e9, #22c55e); transition: width 0.15s; }
+  .bar.red > div { background: linear-gradient(90deg, #f59e0b, #ef4444); }
+
+  .slider-row { display: flex; align-items: center; gap: 8px; width: 100%; }
+  .slider-row label { min-width: 96px; color: var(--muted); font-size: 12px; }
+  .slider-row input[type="range"] { flex: 1; accent-color: var(--blue); }
+  .slider-row .num { min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+
+  canvas.scope {
+    width: 100%; height: 92px;
+    background: #070c10; border: 1px solid var(--border); border-radius: 8px;
+    display: block;
+  }
+  .tilt-box { display: flex; gap: 12px; align-items: center; }
+  canvas.tilt-canvas {
+    width: 132px; height: 132px; flex-shrink: 0;
+    background: #070c10; border: 1px solid var(--border); border-radius: 50%;
+  }
+  .oled-draw-wrap { display: flex; flex-direction: column; gap: 6px; }
+  canvas.oled-canvas {
+    width: 256px; height: 128px; image-rendering: pixelated;
+    background: #000; border: 2px solid #38bdf8; border-radius: 6px; cursor: crosshair;
+  }
+
+  .console-wrap {
+    display: grid; grid-template-columns: 1fr 1.6fr; gap: 14px;
+  }
+  @media (max-width: 980px) { .console-wrap { grid-template-columns: 1fr; } }
+  .log-box {
+    height: 220px; overflow-y: auto;
+    background: #070c10; border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 10px; font-family: Consolas, "Cascadia Code", monospace; font-size: 11.5px;
+    white-space: pre-wrap; word-break: break-all;
+  }
+  .log-line { margin-bottom: 3px; }
+  .log-TX { color: #38bdf8; }
+  .log-ACK { color: #4ade80; }
+  .log-EVT { color: #fbbf24; font-weight: 600; }
+  .log-ERR { color: #f87171; }
+  .log-SYS { color: #a78bfa; }
+  .log-RX { color: #cbd5e1; }
+
+  .toast {
+    position: fixed; right: 16px; bottom: 16px; z-index: 50;
+    background: #1e293b; border: 1px solid var(--blue); color: var(--text);
+    padding: 9px 14px; border-radius: 9px; font-size: 12.5px;
+    opacity: 0; transform: translateY(8px); transition: 0.2s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span id="connDot" class="dot"></span>
+    <span>A.Plant · ESP32-S3 Full Test Bench</span>
+    <span id="fwBadge" class="badge info">Chua ket noi</span>
+  </div>
+  <select id="portSel" title="Cong COM USB"></select>
+  <button onclick="refreshPorts()" title="Quet lai cong COM">Quet COM</button>
+  <select id="baudSel" title="Baudrate">
+    <option value="115200" selected>115200</option>
+    <option value="460800">460800</option>
+    <option value="921600">921600</option>
+  </select>
+  <button id="btnConn" class="primary" onclick="toggleConnect()">Ket noi USB</button>
+  <button class="sm" onclick="sendCmd('PING')">PING</button>
+  <button class="sm" onclick="sendCmd('INFO')">INFO</button>
+  <button class="sm" onclick="sendCmd('I2C_SCAN')">I2C_SCAN</button>
+  <button class="sm" onclick="sendCmd('TEL_NOW')">TEL_NOW</button>
+  <button class="sm" onclick="sendCmd('LED:AUTO')">LED Auto</button>
+  <button class="sm" onclick="sendCmd('LED:1')">LED On</button>
+  <button class="sm" onclick="sendCmd('LED:0')">LED Off</button>
+  <button class="sm warn" onclick="if(confirm('Khoi dong lai ESP32-S3?')) sendCmd('REBOOT')">REBOOT</button>
+  <button class="sm danger" onclick="if(confirm('Xoa toan bo hieu chuan NVS?')) sendCmd('NVS_RESET')">NVS_RESET</button>
+</header>
+
+<div class="wrap">
+  <!-- HARDWARE STATUS STRIP -->
+  <div class="hw-strip" id="hwStrip">
+    <span class="sub">Phan cung:</span>
+    <span id="bOled1" class="badge">OLED1</span>
+    <span id="bOled2" class="badge">OLED2</span>
+    <span id="bMpu" class="badge">MPU6050</span>
+    <span id="bAht" class="badge">AHT20</span>
+    <span id="bBmp" class="badge">BMP280</span>
+    <span id="bBh" class="badge">BH1750</span>
+    <span id="bMic" class="badge">INMP441</span>
+    <span id="bSpk" class="badge">MAX98357A</span>
+    <span id="bMem" class="badge info">Heap/PSRAM: --</span>
+    <span id="bI2c" class="badge info">I2C Scan: --</span>
+    <span id="bErr" class="badge">Err: 0x0000</span>
+  </div>
+
+  <!-- MAIN 6 HARDWARE CARDS -->
+  <div class="grid">
+
+    <!-- 1. ENVIRONMENT & SOIL MOISTURE -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">1. Moi truong &amp; Do am dat</div>
+        <span class="sub">I2C0 (8/9) · Soil ADC1 GPIO 1</span>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><div class="lbl">Nhiet do (AHT/BMP)</div><div class="val"><span id="vTemp">--</span><span class="unit"> °C</span></div><div class="sub">BMP: <span id="vBmpTemp">--</span>°C</div></div>
+        <div class="kpi"><div class="lbl">Do am khong khi</div><div class="val"><span id="vAirHum">--</span><span class="unit"> %</span></div></div>
+        <div class="kpi"><div class="lbl">Anh sang (BH1750)</div><div class="val"><span id="vLux">--</span><span class="unit"> lux</span></div></div>
+        <div class="kpi"><div class="lbl">Ap suat / Do cao</div><div class="val"><span id="vPress">--</span><span class="unit"> hPa</span></div><div class="sub"><span id="vAlt">--</span> m</div></div>
+      </div>
+
+      <div style="background:var(--panel-2);border:1px solid var(--border);border-radius:9px;padding:10px;">
+        <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+          <b>Do am dat (GPIO 1 · ADC1_CH0)</b>
+          <span><b id="vSoilPct" style="font-size:16px;color:var(--green)">--%</b> · ADC: <b id="vSoilAdc">--</b> · <span id="vSoilMv">--</span> mV</span>
+        </div>
+        <div class="bar"><div id="soilBar"></div></div>
+        <div class="sub" style="margin-top:6px;">Moc hieu chuan NVS — Kho 0%: <b id="vDryAdc">--</b> (<span id="vDryMv">--</span>mV) · Uot 100%: <b id="vWetAdc">--</b> (<span id="vWetMv">--</span>mV)</div>
+        <div class="row" style="margin-top:8px;">
+          <button class="sm warn" onclick="sendCmd('CAL_DRY')">Luu moc KHO (0%)</button>
+          <button class="sm primary" onclick="sendCmd('CAL_WET')">Luu moc UOT (100%)</button>
+          <button class="sm" onclick="sendCmd('CAL_SOIL_RESET')">Reset mac dinh</button>
+        </div>
+        <div class="row" style="margin-top:6px;">
+          <input id="inDry" type="number" min="0" max="4095" placeholder="Dry ADC (3200)" style="width:115px;">
+          <input id="inWet" type="number" min="0" max="4095" placeholder="Wet ADC (1100)" style="width:115px;">
+          <button class="sm" onclick="applyManualSoilCal()">Ghi CAL_SOIL</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. WATERING STATION (XKC-Y25 + PUMP) -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">2. Tram Tuoi &amp; Muc nuoc</div>
+        <span class="sub">XKC-Y25 GPIO 38 · Bom GPIO 47</span>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><div class="lbl">Binh nuoc (XKC-Y25)</div><div class="val" id="vTank">--</div><div class="sub">Raw GPIO 38: <b id="vXkcRaw">--</b></div></div>
+        <div class="kpi"><div class="lbl">Trang thai Bom</div><div class="val" id="vPump">--</div><div class="sub">Pha: <b id="vPumpPhase">--</b></div></div>
+        <div class="kpi"><div class="lbl">Che do / Chu ky</div><div class="val" id="vPumpMode">--</div><div class="sub">LT: <b id="vCyc">--</b>/5 · Ngay: <b id="vDaily">--</b></div></div>
+      </div>
+
+      <div class="row">
+        <button class="ok" onclick="sendCmd('WATER:3')">Tuoi xung P3 (3s)</button>
+        <button class="primary" onclick="sendCmd('PUMP:PULSE:1000')">Xung 1s</button>
+        <button onclick="sendCmd('PUMP:ON')">Bom ON</button>
+        <button class="warn" onclick="sendCmd('PUMP:FORCE_ON')" title="Bo qua khoa can binh de test ban">FORCE ON</button>
+        <button onclick="sendCmd('PUMP:OFF')">Bom OFF</button>
+        <button class="danger" onclick="sendCmd('ESTOP')">ESTOP</button>
+        <button class="sm" onclick="sendCmd('WATER_RESET')">Mo khoa 5 chu ky</button>
+      </div>
+
+      <div class="row">
+        <span class="sub">Mode:</span>
+        <button id="mAuto" class="sm" onclick="sendCmd('MODE:AUTO')">AUTO</button>
+        <button id="mManual" class="sm" onclick="sendCmd('MODE:MANUAL')">MANUAL</button>
+        <button id="mProtect" class="sm" onclick="sendCmd('MODE:PROTECT')">PROTECT</button>
+        <span class="sub" style="margin-left:auto;">Chay: <b id="vPumpRun">0</b> ms</span>
+      </div>
+
+      <div class="slider-row">
+        <label>PWM Bom (%)</label>
+        <input id="slPwm" type="range" min="0" max="100" value="100" oninput="el('lblPwm').textContent=this.value+'%'" onchange="sendCmd('PUMP:PWM:'+this.value)">
+        <span id="lblPwm" class="num">100%</span>
+      </div>
+      <div class="slider-row">
+        <label>Nguong tuoi (%)</label>
+        <input id="slThr" type="range" min="10" max="85" value="30" oninput="el('lblThr').textContent=this.value+'%'" onchange="sendCmd('THRESH:'+this.value)">
+        <span id="lblThr" class="num">30%</span>
+      </div>
+      <div class="row">
+        <span class="sub">XKC-Y25:</span>
+        <button class="sm" onclick="sendCmd('XKC:ACTIVE_LOW:1')">Active LOW</button>
+        <button class="sm" onclick="sendCmd('XKC:ACTIVE_LOW:0')">Active HIGH</button>
+        <button class="sm" onclick="sendCmd('XKC:PULLUP:1')">Pullup ON</button>
+        <button class="sm" onclick="sendCmd('XKC:PULLUP:0')">Pullup OFF</button>
+        <button class="sm" onclick="sendCmd('PUMP:ACTIVE_HIGH:1')">Pump Act-HI</button>
+        <button class="sm" onclick="sendCmd('PUMP:ACTIVE_HIGH:0')">Pump Act-LO</button>
+      </div>
+    </div>
+
+    <!-- 3. MPU6050 TILT & INTERACTION -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">3. Cam bien Nghieng &amp; Cham (MPU6050)</div>
+        <span class="sub">I2C Auto-Bus · INT GPIO 10</span>
+      </div>
+      <div class="tilt-box">
+        <canvas id="tiltCanvas" class="tilt-canvas" width="132" height="132"></canvas>
+        <div class="kpis" style="flex:1;">
+          <div class="kpi"><div class="lbl">Roll / Pitch</div><div class="val" style="font-size:15px;"><span id="vRoll">0.0</span>° / <span id="vPitch">0.0</span>°</div><div class="sub">Yaw: <span id="vYaw">0.0</span>°</div></div>
+          <div class="kpi"><div class="lbl">Goc nghieng</div><div class="val"><span id="vTilt">0.0</span><span class="unit">°</span></div><div class="sub">INT pin: <b id="vMpuInt">0</b></div></div>
+          <div class="kpi"><div class="lbl">Rung (Dyn G)</div><div class="val"><span id="vDynG">0.00</span><span class="unit"> g</span></div><div class="sub" id="vMpuEvt">Binh thuong</div></div>
+        </div>
+      </div>
+      <div class="sub" style="font-family:Consolas,monospace;">
+        Accel: X=<span id="vAx">0</span> Y=<span id="vAy">0</span> Z=<span id="vAz">0</span> g &nbsp;|&nbsp;
+        Gyro: X=<span id="vGx">0</span> Y=<span id="vGy">0</span> Z=<span id="vGz">0</span> °/s
+      </div>
+      <div class="row">
+        <button class="primary sm" onclick="sendCmd('CAL_MPU')">CAL_MPU (Dat 0°)</button>
+        <button class="sm" onclick="sendCmd('CAL_MPU_CLEAR')">Xoa offset 0°</button>
+        <button class="sm" onclick="sendCmd('YAW_RESET')">Reset Yaw</button>
+      </div>
+    </div>
+
+    <!-- 4. DUAL OLED 128x64 -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">4. Dual OLED 128×64 (SSD1309/1306)</div>
+        <span class="sub">OLED1 Bus 0 (8/9) · OLED2 Bus 1 (41/42)</span>
+      </div>
+      <div class="row">
+        <button class="sm primary" onclick="sendCmd('OLED_MODE:AUTO')">AUTO Eyes</button>
+        <button class="sm" onclick="sendCmd('OLED_MODE:STREAM')">STREAM</button>
+        <button class="sm ok" onclick="sendCmd('OLED_TEST')">OLED_TEST</button>
+        <button class="sm" onclick="sendCmd('OLED_CLEAR')">CLEAR</button>
+        <button class="sm" onclick="sendCmd('OLED_POWER:1')">Power ON</button>
+        <button class="sm" onclick="sendCmd('OLED_POWER:0')">Power OFF</button>
+        <button class="sm" onclick="sendCmd('OLED_INVERT:1')">Invert</button>
+        <button class="sm" onclick="sendCmd('OLED_INVERT:0')">Normal</button>
+        <button class="sm" onclick="sendCmd('SLEEP')">SLEEP</button>
+        <button class="sm" onclick="sendCmd('WAKE')">WAKE</button>
+      </div>
+      <div class="row">
+        <span class="sub">Bieu cam (<b id="vEmo">--</b>):</span>
+        <button class="sm" onclick="sendCmd('EMO:')">Auto</button>
+        <button class="sm" onclick="sendCmd('EMO:HAPPY')">HAPPY</button>
+        <button class="sm" onclick="sendCmd('EMO:LOVE')">LOVE</button>
+        <button class="sm" onclick="sendCmd('EMO:SAD')">SAD</button>
+        <button class="sm" onclick="sendCmd('EMO:THIRSTY')">THIRSTY</button>
+        <button class="sm" onclick="sendCmd('EMO:SLEEPY')">SLEEPY</button>
+        <button class="sm" onclick="sendCmd('EMO:SURPRISED')">SURPRISED</button>
+        <button class="sm" onclick="sendCmd('EMO:DIZZY')">DIZZY</button>
+      </div>
+      <div class="slider-row">
+        <label>Contrast</label>
+        <input type="range" min="0" max="255" value="207" oninput="el('lblCon').textContent=this.value" onchange="sendCmd('OLED_CONTRAST:'+this.value)">
+        <span id="lblCon" class="num">207</span>
+      </div>
+      <div class="slider-row">
+        <label>Lip-sync (LIP)</label>
+        <input type="range" min="0" max="100" value="0" oninput="el('lblLip').textContent=this.value; sendCmd('LIP:'+this.value)">
+        <span id="lblLip" class="num">0</span>
+      </div>
+      <div class="oled-draw-wrap">
+        <div class="row">
+          <canvas id="oledCanvas" class="oled-canvas" width="128" height="64"></canvas>
+          <div style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:140px;">
+            <input id="oledText" type="text" value="A.PLANT OK!" placeholder="Go chu gui len OLED">
+            <button class="sm" onclick="drawTextOnOledCanvas()">Ve chu len khung</button>
+            <button class="sm" onclick="clearOledCanvas()">Xoa khung ve</button>
+            <button class="sm primary" onclick="pushOledCanvas('OLED_L')">Gui -> OLED1 (Trai)</button>
+            <button class="sm primary" onclick="pushOledCanvas('OLED_R')">Gui -> OLED2 (Phai)</button>
+            <button class="sm ok" onclick="pushOledCanvas('OLED_PAIR')">Gui ca 2 OLED</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. MICROPHONE INMP441 -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">5. Micro INMP441 (I2S_0 RX)</div>
+        <span class="sub">WS=4 · SCK=5 · SD=6</span>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><div class="lbl">RMS / Peak</div><div class="val"><span id="vMicRms">0</span> / <span id="vMicPeak">0</span></div></div>
+        <div class="kpi"><div class="lbl">Muc am</div><div class="val"><span id="vMicDb">-90</span><span class="unit"> dBFS</span></div></div>
+        <div class="kpi"><div class="lbl">Trang thai VAD</div><div class="val" id="vMicVad">Im lang</div></div>
+      </div>
+      <div class="bar"><div id="micBar"></div></div>
+      <canvas id="waveCanvas" class="scope" width="520" height="92"></canvas>
+      <div class="row">
+        <button class="sm primary" onclick="sendCmd('MIC_WAVE:ON')">Wave ON (20Hz)</button>
+        <button class="sm" onclick="sendCmd('MIC_WAVE:OFF')">Wave OFF</button>
+        <button class="sm ok" onclick="sendCmd('MIC_REC:2')">Thu 2s -> WAV</button>
+        <button class="sm ok" onclick="sendCmd('MIC_REC:4')">Thu 4s -> WAV</button>
+        <button class="sm warn" onclick="sendCmd('MIC_STREAM:ON')">Auto-VAD ON</button>
+        <button class="sm" onclick="sendCmd('MIC_STREAM:OFF')">Auto-VAD OFF</button>
+        <button class="sm danger" onclick="sendCmd('MIC_STOP')">MIC_STOP</button>
+      </div>
+      <div class="slider-row">
+        <label>Mic Gain</label>
+        <input type="range" min="0.2" max="12" step="0.2" value="3.0" oninput="el('lblGain').textContent=this.value+'x'" onchange="sendCmd('MIC_GAIN:'+this.value)">
+        <span id="lblGain" class="num">3.0x</span>
+      </div>
+      <div class="slider-row">
+        <label>VAD Nguong</label>
+        <input type="range" min="1" max="60" step="1" value="8" oninput="el('lblVad').textContent=this.value" onchange="sendCmd('MIC_THR:'+this.value)">
+        <span id="lblVad" class="num">8</span>
+      </div>
+      <div class="row">
+        <span class="sub">Kenh I2S:</span>
+        <button class="sm" onclick="sendCmd('MIC_CHAN:AUTO')">AUTO</button>
+        <button class="sm" onclick="sendCmd('MIC_CHAN:LEFT')">LEFT</button>
+        <button class="sm" onclick="sendCmd('MIC_CHAN:RIGHT')">RIGHT</button>
+      </div>
+      <div class="row" style="background:var(--panel-2);padding:8px;border-radius:8px;border:1px solid var(--border);">
+        <audio id="wavPlayer" controls style="height:32px;flex:1;min-width:180px;"></audio>
+        <span id="wavInfo" class="sub">Chua co ban thu</span>
+      </div>
+    </div>
+
+    <!-- 6. SPEAKER MAX98357A -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">6. Loa MAX98357A (I2S_1 TX)</div>
+        <span class="sub">LRCLK=15 · BCLK=16 · DIN=17 · SD=18</span>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><div class="lbl">SD_MODE</div><div class="val" id="vSpkSd">LOW</div></div>
+        <div class="kpi"><div class="lbl">Am luong</div><div class="val"><span id="vSpkVol">60</span><span class="unit">%</span></div></div>
+        <div class="kpi"><div class="lbl">Dang phat</div><div class="val" id="vSpkBusy">Khong</div></div>
+      </div>
+      <div class="row">
+        <span class="sub">Bat/Tat Amp:</span>
+        <button class="sm danger" onclick="sendCmd('SPK_SD:LOW')">SD = LOW (Tat)</button>
+        <button class="sm ok" onclick="sendCmd('SPK_SD:HIGH')">SD = HIGH (Bat)</button>
+        <button class="sm primary" onclick="sendCmd('SPK_SD:FLOAT')">SD = FLOAT</button>
+        <button class="sm warn" onclick="sendCmd('SPK_SWAP_CLK')" title="Dao nong chan 15 va 16">Dao LRCLK↔BCLK</button>
+      </div>
+      <div class="slider-row">
+        <label>Am luong</label>
+        <input id="slSpkVol" type="range" min="0" max="100" value="60" oninput="el('lblSpkVol').textContent=this.value+'%'" onchange="sendCmd('SPK_VOL:'+this.value)">
+        <span id="lblSpkVol" class="num">60%</span>
+      </div>
+      <div class="row">
+        <button class="sm primary" onclick="playTone(440, 250)">Beep 440Hz</button>
+        <button class="sm primary" onclick="playTone(880, 250)">Beep 880Hz</button>
+        <button class="sm primary" onclick="playTone(1200, 300)">Beep 1200Hz</button>
+        <button class="sm danger" onclick="sendCmd('SPK_STOP')">SPK_STOP</button>
+      </div>
+      <div class="row">
+        <input id="inFreq" type="number" value="660" min="50" max="8000" style="width:86px;" title="Tan so Hz">
+        <span class="sub">Hz</span>
+        <input id="inDur" type="number" value="400" min="20" max="10000" style="width:86px;" title="Thoi luong ms">
+        <span class="sub">ms</span>
+        <button class="sm ok" onclick="playTone(el('inFreq').value, el('inDur').value)">Phat Tone</button>
+        <select onchange="sendCmd('SPK_RATE:'+this.value)" title="Sample rate">
+          <option value="16000" selected>16000 Hz</option>
+          <option value="22050">22050 Hz</option>
+          <option value="24000">24000 Hz</option>
+          <option value="44100">44100 Hz</option>
+          <option value="48000">48000 Hz</option>
+        </select>
+      </div>
+      <div class="row">
+        <button class="ok" style="width:100%;" onclick="loopbackMicToSpeaker()">Phat lai ban thu tu Micro ra Loa MAX98357A (Loopback)</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- CONSOLE & EVENTS -->
+  <div class="console-wrap">
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Su kien phan cung (EVT)</div>
+        <button class="sm" onclick="el('evtLog').innerHTML=''">Xoa</button>
+      </div>
+      <div id="evtLog" class="log-box"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">USB Serial Console (TX / ACK / RX)</div>
+        <div class="row">
+          <label class="sub" style="display:flex;align-items:center;gap:4px;">
+            <input id="chkTelLog" type="checkbox"> Hien TEL
+          </label>
+          <button class="sm" onclick="el('serLog').innerHTML=''">Xoa</button>
+        </div>
+      </div>
+      <div id="serLog" class="log-box"></div>
+      <div class="row">
+        <input id="rawCmd" type="text" placeholder="Nhap lenh bat ky (VD: INFO, I2C_SCAN, WATER:3, SPK_TONE:880:300) roi bam Enter..." style="flex:1;" onkeydown="if(event.key==='Enter') sendRawCmd()">
+        <button class="primary" onclick="sendRawCmd()">Gui lenh</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const el = (id) => document.getElementById(id);
+let isConnected = false;
+let toastTimer = null;
+
+function showToast(msg) {
+  const t = el('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, opts);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.detail || r.statusText);
+  return data;
+}
+
+async function refreshPorts() {
+  try {
+    const res = await api('/api/ports');
+    const sel = el('portSel');
+    const prev = sel.value;
+    sel.innerHTML = '';
+    if (!res.ports.length) {
+      sel.innerHTML = '<option value="">Khong thay cong COM</option>';
+      return;
+    }
+    for (const p of res.ports) {
+      const opt = document.createElement('option');
+      opt.value = p.device;
+      opt.textContent = (p.likely_esp ? '★ ' : '') + p.device + ' — ' + p.description;
+      sel.appendChild(opt);
+    }
+    if (prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
+  } catch (e) { showToast('Loi quet COM: ' + e.message); }
+}
+
+async function toggleConnect() {
+  try {
+    if (isConnected) {
+      await api('/api/disconnect', { method: 'POST' });
+    } else {
+      const port = el('portSel').value;
+      const baud = parseInt(el('baudSel').value, 10) || 115200;
+      if (!port) return showToast('Vui long chon cong COM!');
+      await api('/api/connect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ port, baud })
+      });
+    }
+  } catch (e) { showToast(e.message); }
+}
+
+async function sendCmd(cmd) {
+  try {
+    await api('/api/cmd', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cmd })
+    });
+  } catch (e) { showToast(e.message); }
+}
+
+function sendRawCmd() {
+  const inp = el('rawCmd');
+  const cmd = inp.value.trim();
+  if (!cmd) return;
+  sendCmd(cmd);
+  inp.value = '';
+}
+
+function applyManualSoilCal() {
+  const d = parseInt(el('inDry').value, 10);
+  const w = parseInt(el('inWet').value, 10);
+  if (isNaN(d) || isNaN(w)) return showToast('Nhap du Dry ADC va Wet ADC!');
+  sendCmd(`CAL_SOIL:${d}:${w}`);
+}
+
+function playTone(freq, dur) {
+  sendCmd(`SPK_TONE:${freq}:${dur}`);
+}
+
+async function loopbackMicToSpeaker() {
+  try {
+    showToast('Dang phat ban thu WAV xuong MAX98357A...');
+    const res = await api('/api/speaker/loopback', { method: 'POST' });
+    showToast(`Da gui ${res.chunks} goi PCM (${res.sr}Hz) ra loa!`);
+  } catch (e) { showToast(e.message); }
+}
+
+function appendLog(boxId, dir, text) {
+  const box = el(boxId);
+  const div = document.createElement('div');
+  div.className = 'log-line log-' + dir;
+  const now = new Date().toLocaleTimeString('vi-VN', { hour12: false });
+  div.textContent = `[${now}] [${dir}] ${text}`;
+  box.appendChild(div);
+  while (box.childNodes.length > 250) box.removeChild(box.firstChild);
+  box.scrollTop = box.scrollHeight;
+}
+
+function setBadge(id, ok, text) {
+  const b = el(id);
+  b.textContent = text;
+  b.className = 'badge ' + (ok === null ? '' : (ok ? 'ok' : 'err'));
+}
+
+function applyStatus(st) {
+  isConnected = !!st.connected;
+  el('connDot').className = 'dot' + (isConnected ? ' on' : '');
+  el('btnConn').textContent = isConnected ? `Ngat (${st.port})` : 'Ket noi USB';
+  el('btnConn').className = isConnected ? 'danger' : 'primary';
+  if (!isConnected) {
+    el('fwBadge').textContent = 'Chua ket noi';
+  }
+  if (st.info && st.info.fw) applyInfo(st.info);
+  if (st.i2c_scan && st.i2c_scan.bus0) applyI2cScan(st.i2c_scan);
+  if (st.tel && st.tel.uptime_ms !== undefined) applyTel(st.tel);
+  if (st.wav && st.wav.ts) applyWavReady(st.wav);
+}
+
+function applyInfo(info) {
+  el('fwBadge').textContent = info.fw || 'ESP32-S3';
+  const hw = info.hw || {};
+  setBadge('bOled1', !!hw.oled1, `OLED1 ${hw.oled1 ? hw.oled1_addr : 'OFF'}`);
+  setBadge('bOled2', !!hw.oled2, `OLED2 ${hw.oled2 ? hw.oled2_addr : 'OFF'}`);
+  setBadge('bMpu',   !!hw.mpu,   `MPU ${hw.mpu ? (hw.mpu_addr + ' B' + hw.mpu_bus) : 'OFF'}`);
+  setBadge('bAht',   !!hw.aht20, `AHT20 ${hw.aht20 ? ('B' + hw.aht_bus) : 'OFF'}`);
+  setBadge('bBmp',   !!hw.bmp280,`BMP ${hw.bmp280 ? (hw.bmp_addr + ' B' + hw.bmp_bus) : 'OFF'}`);
+  setBadge('bBh',    !!hw.bh1750,`BH1750 ${hw.bh1750 ? (hw.bh_addr + ' B' + hw.bh_bus) : 'OFF'}`);
+  setBadge('bMic',   !!hw.mic,   `INMP441 ${hw.mic ? 'OK' : 'OFF'}`);
+  setBadge('bSpk',   hw.spk_sd !== 'LOW', `MAX98357A (${hw.spk_sd || 'LOW'})`);
+  const heapKb = Math.round((info.heap_free || 0) / 1024);
+  const psramKb = Math.round((info.psram_free || 0) / 1024);
+  el('bMem').textContent = `Heap: ${heapKb}KB · PSRAM: ${psramKb}KB`;
+}
+
+function applyI2cScan(scan) {
+  const b0 = (scan.bus0 || []).join(', ') || 'rong';
+  const b1 = (scan.bus1 || []).join(', ') || 'rong';
+  el('bI2c').textContent = `I2C0:[${b0}] · I2C1:[${b1}]`;
+}
+
+function applyTel(t) {
+  if (el('chkTelLog').checked) {
+    appendLog('serLog', 'RX', 'TEL:' + JSON.stringify(t));
+  }
+  el('vTemp').textContent = Number(t.temp_c).toFixed(1);
+  el('vBmpTemp').textContent = Number(t.bmp_temp_c).toFixed(1);
+  el('vAirHum').textContent = Number(t.air_hum_pct).toFixed(1);
+  el('vLux').textContent = Math.round(t.light_lux);
+  el('vPress').textContent = Number(t.press_hpa).toFixed(1);
+  el('vAlt').textContent = Number(t.altitude_m).toFixed(1);
+
+  el('vSoilPct').textContent = Number(t.soil_pct).toFixed(1) + '%';
+  el('vSoilAdc').textContent = t.soil_adc;
+  el('vSoilMv').textContent = t.soil_mv;
+  el('soilBar').style.width = Math.max(0, Math.min(100, t.soil_pct)) + '%';
+  el('vDryAdc').textContent = t.soil_dry_adc;
+  el('vWetAdc').textContent = t.soil_wet_adc;
+  el('vDryMv').textContent = t.soil_dry_mv;
+  el('vWetMv').textContent = t.soil_wet_mv;
+
+  el('vTank').textContent = t.tank_ok ? 'CO NUOC' : 'CAN BINH!';
+  el('vTank').style.color = t.tank_ok ? 'var(--green)' : 'var(--red)';
+  el('vXkcRaw').textContent = t.xkc_raw;
+
+  el('vPump').textContent = t.pump_on ? 'DANG CHAY' : 'TAT';
+  el('vPump').style.color = t.pump_on ? 'var(--amber)' : 'var(--muted)';
+  el('vPumpPhase').textContent = t.pump_phase;
+  el('vPumpMode').textContent = t.pump_mode;
+  el('vCyc').textContent = t.consecutive_cycles;
+  el('vDaily').textContent = t.daily_cycles;
+  el('vPumpRun').textContent = t.pump_run_ms;
+  el('mAuto').className = 'sm' + (t.pump_mode === 'AUTO' ? ' active' : '');
+  el('mManual').className = 'sm' + (t.pump_mode === 'MANUAL' ? ' active' : '');
+  el('mProtect').className = 'sm' + (t.pump_mode === 'PROTECT' ? ' active' : '');
+
+  el('vRoll').textContent = Number(t.roll).toFixed(1);
+  el('vPitch').textContent = Number(t.pitch).toFixed(1);
+  el('vYaw').textContent = Number(t.yaw).toFixed(1);
+  el('vTilt').textContent = Number(t.tilt_deg).toFixed(1);
+  el('vDynG').textContent = Number(t.dyn_g).toFixed(2);
+  el('vMpuInt').textContent = t.mpu_int;
+  el('vAx').textContent = Number(t.ax).toFixed(2);
+  el('vAy').textContent = Number(t.ay).toFixed(2);
+  el('vAz').textContent = Number(t.az).toFixed(2);
+  el('vGx').textContent = Number(t.gx).toFixed(1);
+  el('vGy').textContent = Number(t.gy).toFixed(1);
+  el('vGz').textContent = Number(t.gz).toFixed(1);
+  drawTilt(t.roll, t.pitch, t.tilt_deg);
+
+  el('vEmo').textContent = `${t.emotion} / ${t.oled_mode}`;
+
+  el('vMicRms').textContent = t.mic_rms;
+  el('vMicPeak').textContent = t.mic_peak;
+  el('vMicDb').textContent = Number(t.mic_dbfs).toFixed(1);
+  el('vMicVad').textContent = t.mic_vad ? 'CO TIENG NOI' : 'Im lang';
+  el('vMicVad').style.color = t.mic_vad ? 'var(--green)' : 'var(--muted)';
+  el('micBar').style.width = Math.max(0, Math.min(100, t.mic_rms)) + '%';
+
+  el('vSpkSd').textContent = t.spk_sd;
+  el('vSpkSd').style.color = t.spk_sd === 'LOW' ? 'var(--muted)' : 'var(--green)';
+  el('vSpkVol').textContent = t.spk_vol;
+  el('vSpkBusy').textContent = t.spk_busy ? 'DANG PHAT' : 'Khong';
+
+  const errHex = '0x' + Number(t.err_codes || 0).toString(16).toUpperCase().padStart(4, '0');
+  setBadge('bErr', t.err_codes === 0, 'Err: ' + errHex);
+}
+
+function applyWavReady(meta) {
+  const player = el('wavPlayer');
+  player.src = `/api/mic/wav?t=${meta.ts}`;
+  player.load();
+  el('wavInfo').textContent = `${meta.duration_s}s · ${meta.sr}Hz (${meta.reason})`;
+  showToast(`Da thu xong WAV ${meta.duration_s}s tu INMP441!`);
+}
+
+// --- Tilt Bubble Canvas ---
+function drawTilt(roll, pitch, tiltDeg) {
+  const c = el('tiltCanvas');
+  const ctx = c.getContext('2d');
+  const w = c.width, h = c.height, cx = w / 2, cy = h / 2, r = w / 2 - 8;
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = '#243544'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, r * 0.5, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx - r, cy); ctx.lineTo(cx + r, cy); ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy + r); ctx.stroke();
+
+  const maxDeg = 45;
+  const dx = Math.max(-1, Math.min(1, roll / maxDeg)) * (r - 10);
+  const dy = Math.max(-1, Math.min(1, pitch / maxDeg)) * (r - 10);
+  ctx.fillStyle = tiltDeg > 45 ? '#ef4444' : (tiltDeg > 20 ? '#f59e0b' : '#22c55e');
+  ctx.beginPath(); ctx.arc(cx + dx, cy + dy, 9, 0, Math.PI * 2); ctx.fill();
+}
+
+// --- Mic Waveform Canvas ---
+function drawWave(wave) {
+  const c = el('waveCanvas');
+  const ctx = c.getContext('2d');
+  const w = c.width, h = c.height;
+  ctx.fillStyle = '#070c10'; ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#1e293b'; ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+  if (!wave || !wave.length) return;
+  ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = 0; i < wave.length; i++) {
+    const x = (i / (wave.length - 1)) * w;
+    const y = h / 2 - (wave[i] / 100) * (h * 0.44);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+// --- OLED Drawing Canvas (128x64 -> SSD1306/1309 page-major 1024B Base64) ---
+const oledCanvas = el('oledCanvas');
+const oledCtx = oledCanvas.getContext('2d');
+let oledDrawing = false;
+
+function clearOledCanvas() {
+  oledCtx.fillStyle = '#000';
+  oledCtx.fillRect(0, 0, 128, 64);
+}
+function drawTextOnOledCanvas() {
+  clearOledCanvas();
+  const txt = el('oledText').value || 'A.PLANT';
+  oledCtx.strokeStyle = '#fff';
+  oledCtx.lineWidth = 1;
+  oledCtx.strokeRect(1.5, 1.5, 125, 61);
+  oledCtx.fillStyle = '#fff';
+  oledCtx.font = 'bold 16px monospace';
+  oledCtx.textAlign = 'center';
+  oledCtx.textBaseline = 'middle';
+  oledCtx.fillText(txt.slice(0, 12), 64, 32);
+}
+oledCanvas.addEventListener('pointerdown', (e) => { oledDrawing = true; drawOledDot(e); });
+window.addEventListener('pointerup', () => { oledDrawing = false; });
+oledCanvas.addEventListener('pointermove', (e) => { if (oledDrawing) drawOledDot(e); });
+function drawOledDot(e) {
+  const rect = oledCanvas.getBoundingClientRect();
+  const x = Math.floor((e.clientX - rect.left) * 128 / rect.width);
+  const y = Math.floor((e.clientY - rect.top) * 64 / rect.height);
+  oledCtx.fillStyle = '#fff';
+  oledCtx.fillRect(x - 1, y - 1, 3, 3);
+}
+function canvasToOledBytes() {
+  const img = oledCtx.getImageData(0, 0, 128, 64).data;
+  const buf = new Uint8Array(1024);
+  for (let y = 0; y < 64; y++) {
+    for (let x = 0; x < 128; x++) {
+      const lum = img[(y * 128 + x) * 4];
+      if (lum > 100) buf[x + (y >> 3) * 128] |= (1 << (y & 7));
+    }
+  }
+  return buf;
+}
+function bytesToBase64(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+function pushOledCanvas(target) {
+  const b1 = canvasToOledBytes();
+  if (target === 'OLED_PAIR') {
+    const both = new Uint8Array(2048);
+    both.set(b1, 0);
+    both.set(b1, 1024);
+    sendCmd('OLED_PAIR:' + bytesToBase64(both));
+  } else {
+    sendCmd(target + ':' + bytesToBase64(b1));
+  }
+}
+
+// --- SSE Realtime Stream ---
+function startEvents() {
+  const es = new EventSource('/api/events');
+  es.addEventListener('status', (e) => applyStatus(JSON.parse(e.data)));
+  es.addEventListener('tel', (e) => applyTel(JSON.parse(e.data)));
+  es.addEventListener('wave', (e) => {
+    const d = JSON.parse(e.data);
+    drawWave(d.wave);
+  });
+  es.addEventListener('ack', (e) => {
+    const a = JSON.parse(e.data);
+    if (a.cmd === 'INFO') applyInfo(a);
+    else if (a.cmd === 'I2C_SCAN') applyI2cScan(a);
+  });
+  es.addEventListener('evt', (e) => {
+    const ev = JSON.parse(e.data);
+    appendLog('evtLog', 'EVT', `${ev.event} — ${ev.detail}`);
+    if (['TAP', 'DOUBLE_TAP', 'SHAKE_PANIC', 'CRITICAL_TILT', 'TILT_NORMAL'].includes(ev.event)) {
+      el('vMpuEvt').textContent = ev.event;
+    }
+  });
+  es.addEventListener('wav_ready', (e) => applyWavReady(JSON.parse(e.data)));
+  es.addEventListener('log', (e) => {
+    const l = JSON.parse(e.data);
+    appendLog('serLog', l.dir, l.text);
+  });
+}
+
+// Init
+drawTextOnOledCanvas();
+drawTilt(0, 0, 0);
+drawWave([]);
+refreshPorts();
+startEvents();
+</script>
+</body>
+</html>

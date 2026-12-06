@@ -18,8 +18,13 @@ const WIDGET_TYPES = [
   { type: "calendar", ico: "📅", title: "Lịch & Cuộc họp", desc: "Hiển thị sự kiện Windows Calendar" },
   { type: "month", ico: "🗓️", title: "Lịch Tháng", desc: "Bảng ngày cả tháng hiện tại" },
   { type: "battery", ico: "🔋", title: "Pin Hệ Thống", desc: "Phần trăm pin & trạng thái sạc" },
-  { type: "system", ico: "⚡", title: "Hiệu năng Hệ thống", desc: "CPU, RAM và tốc độ mạng" }
+  { type: "system", ico: "⚡", title: "Hiệu năng Hệ thống", desc: "CPU, RAM và tốc độ mạng" },
+  { type: "aplant", ico: "🌱", title: "Chậu cây A.Plant", desc: "Ẩm đất, nhiệt độ, ánh sáng, ẩm khí & tưới 3s" }
 ];
+
+const APLANT_BRIDGE_URL = "http://127.0.0.1:18420";
+let plantState = null;
+let plantOnline = false;
 
 let widSettings = {
   colorMode: "dark",
@@ -189,6 +194,66 @@ function buildWidgetInnerHtml(w) {
       <div class="wc-bar"><i style="width:${pct}%"></i></div>
     `;
   }
+  if (w.type === "aplant") {
+    if (!plantOnline || !plantState) {
+      return `
+        <div class="wc-hdr"><span>A.PLANT</span><span>🌱</span></div>
+        <div class="wc-sub">Đang chờ A.Plant Desktop...</div>
+        <div class="wc-plant-acts">
+          <button type="button" class="wc-act-btn" data-aplant-cmd="FOCUS_APP">↗ Kết nối lại</button>
+        </div>
+      `;
+    }
+    const soil = Math.max(0, Math.min(100, Math.round(Number(plantState.soil_pct || 0))));
+    const temp = Number(plantState.temp_c || 0);
+    const tempPct = Math.max(5, Math.min(100, Math.round(((temp - 15) / 27) * 100)));
+    const lux = Math.max(0, Math.round(Number(plantState.light_lux || 0)));
+    const luxPct = Math.max(4, Math.min(100, Math.round((lux / 1000) * 100)));
+    const airHum = Math.max(0, Math.min(100, Math.round(Number(plantState.air_hum_pct || 0))));
+    const thr = Number(plantState.threshold_pct || 35);
+    const soilColor = soil > 80 ? "#ef4444" : (soil < thr ? "#f59e0b" : "#22c55e");
+    const tempColor = temp >= 33 ? "#f97316" : (temp <= 20 ? "#38bdf8" : "#22c55e");
+    const luxColor = lux < 10 ? "#94a3b8" : (lux >= 850 ? "#fb923c" : "#facc15");
+    const airColor = airHum < 35 ? "#f59e0b" : (airHum > 80 ? "#818cf8" : "#38bdf8");
+
+    const phase = String(plantState.pump_phase || "IDLE");
+    const rem = Number(plantState.pump_remaining || 3).toFixed(1);
+    const pose = String(plantState.pose_state || "UPRIGHT");
+    const tipped = pose === "UPSIDE_DOWN" || pose === "TIPPED_VERTICAL";
+
+    let hdrRight = "🌱";
+    if (phase === "PUMPING_3S") hdrRight = `<span class="wc-badge-water">💧 ${rem}s</span>`;
+    else if (phase === "SOAKING_2S") hdrRight = `<span class="wc-badge-water">⏳ Ngấm</span>`;
+    else if (tipped) hdrRight = `<span class="wc-badge-danger">🚨 Ngã</span>`;
+    else if (!plantState.tank_ok) hdrRight = `<span class="wc-badge-danger">⚠️ Cạn</span>`;
+
+    let tankTxt = `<b class="tabular">Đủ · ~${Number(plantState.est_pulses_left ?? 0)} lần</b>`;
+    if (phase === "PUMPING_3S") tankTxt = `<b class="tabular wc-txt-water">Đang bơm ${rem}s</b>`;
+    else if (phase === "SOAKING_2S") tankTxt = `<b class="tabular wc-txt-water">Chờ ngấm</b>`;
+    else if (!plantState.tank_ok) tankTxt = `<b class="wc-txt-danger">Cạn bình</b>`;
+
+    let primaryBtn = `<button type="button" class="wc-act-btn water" data-aplant-cmd="WATER_3S">💧 Tưới 3s</button>`;
+    if (phase === "PUMPING_3S" || phase === "SOAKING_2S") {
+      primaryBtn = `<button type="button" class="wc-act-btn danger" data-aplant-cmd="ESTOP">🛑 Dừng</button>`;
+    } else if (plantState.is_pump_locked || !plantState.tank_ok) {
+      primaryBtn = `<button type="button" class="wc-act-btn" disabled title="${escapeHtml(plantState.lock_reason || "Đã khóa bơm")}">🔒 Khóa</button>`;
+    }
+
+    return `
+      <div class="wc-hdr"><span>A.PLANT</span><span>${hdrRight}</span></div>
+      <div class="wc-rows">
+        <div><div class="wc-row"><span>Độ ẩm đất</span><b class="tabular">${soil}%</b></div><div class="wc-bar"><i style="width:${soil}%;background:${soilColor}"></i></div></div>
+        <div><div class="wc-row"><span>Nhiệt độ</span><b class="tabular">${temp.toFixed(1)}°C</b></div><div class="wc-bar"><i style="width:${tempPct}%;background:${tempColor}"></i></div></div>
+        <div><div class="wc-row"><span>Ánh sáng</span><b class="tabular">${lux} lx</b></div><div class="wc-bar"><i style="width:${luxPct}%;background:${luxColor}"></i></div></div>
+        <div><div class="wc-row"><span>Độ ẩm không khí</span><b class="tabular">${airHum}%</b></div><div class="wc-bar"><i style="width:${airHum}%;background:${airColor}"></i></div></div>
+        <div class="wc-row"><span>Bình nước</span>${tankTxt}</div>
+      </div>
+      <div class="wc-plant-acts">
+        ${primaryBtn}
+        <button type="button" class="wc-act-btn" data-aplant-cmd="FOCUS_APP" title="Mở A.Plant Desktop">↗ Mở</button>
+      </div>
+    `;
+  }
   // system default
   const dl = hwSnapshot.net_down_kbps >= 1024
     ? `${(hwSnapshot.net_down_kbps / 1024).toFixed(1)} MB/s`
@@ -212,8 +277,16 @@ function renderWidgets() {
     const card = document.createElement("div");
     card.className = `widget-card glass-surface ${styleCls}`.trim();
     card.dataset.wid = w.id;
-    card.style.left = `${Math.max(8, Math.min(window.innerWidth - 210, w.x || 32))}px`;
-    card.style.top = `${Math.max(36, Math.min(window.innerHeight - 150, w.y || 48))}px`;
+    card.dataset.wtype = w.type;
+    const defW = w.type === "aplant" ? 240 : 196;
+    const defH = w.type === "aplant" ? 250 : 140;
+    const clampBounds = () => ({
+      maxX: Math.max(8, window.innerWidth - (card.offsetWidth || defW) - 12),
+      maxY: Math.max(36, window.innerHeight - (card.offsetHeight || defH) - 12)
+    });
+    const initB = clampBounds();
+    card.style.left = `${Math.max(8, Math.min(initB.maxX, w.x || 32))}px`;
+    card.style.top = `${Math.max(36, Math.min(initB.maxY, w.y || 48))}px`;
     card.innerHTML = buildWidgetInnerHtml(w);
 
     let dragging = false;
@@ -223,7 +296,7 @@ function renderWidgets() {
     let origY = 0;
 
     card.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || e.target.closest("button")) return;
       dragging = true;
       card.classList.add("dragging");
       card.setPointerCapture(e.pointerId);
@@ -235,8 +308,9 @@ function renderWidgets() {
 
     card.addEventListener("pointermove", (e) => {
       if (!dragging) return;
-      const nx = Math.max(8, Math.min(window.innerWidth - 210, origX + (e.clientX - startX)));
-      const ny = Math.max(36, Math.min(window.innerHeight - 150, origY + (e.clientY - startY)));
+      const b = clampBounds();
+      const nx = Math.max(8, Math.min(b.maxX, origX + (e.clientX - startX)));
+      const ny = Math.max(36, Math.min(b.maxY, origY + (e.clientY - startY)));
       card.style.left = `${nx}px`;
       card.style.top = `${ny}px`;
     });
@@ -246,10 +320,11 @@ function renderWidgets() {
       dragging = false;
       card.classList.remove("dragging");
       try { card.releasePointerCapture(e.pointerId); } catch (_) {}
+      const b = clampBounds();
       const snapX = Math.round((parseFloat(card.style.left) || 0) / 16) * 16;
       const snapY = Math.round((parseFloat(card.style.top) || 0) / 16) * 16;
-      w.x = Math.max(16, Math.min(window.innerWidth - 210, snapX));
-      w.y = Math.max(32, Math.min(window.innerHeight - 150, snapY));
+      w.x = Math.max(16, Math.min(b.maxX, snapX));
+      w.y = Math.max(32, Math.min(b.maxY, snapY));
       card.style.left = `${w.x}px`;
       card.style.top = `${w.y}px`;
       saveWidgetsData();
@@ -267,9 +342,56 @@ function renderWidgets() {
   scheduleSyncRects();
 }
 
+function updateAplantWidgetCards() {
+  let changed = false;
+  document.querySelectorAll('.widget-card[data-wtype="aplant"]').forEach((card) => {
+    if (card.classList.contains("dragging") || card.querySelector("button:active")) return;
+    const w = placedWidgets.find((x) => x.id === card.dataset.wid);
+    if (!w) return;
+    const nextHtml = buildWidgetInnerHtml(w);
+    if (card.innerHTML !== nextHtml) {
+      card.innerHTML = nextHtml;
+      changed = true;
+    }
+  });
+  if (changed) scheduleSyncRects();
+}
+
+async function pollAplantState() {
+  if (viewMode !== "widgets" || !placedWidgets.some((w) => w.type === "aplant")) return;
+  try {
+    const res = await fetch(`${APLANT_BRIDGE_URL}/state?src=widget`, { cache: "no-store" });
+    if (!res.ok) throw new Error("offline");
+    plantState = await res.json();
+    plantOnline = true;
+  } catch (_) {
+    plantOnline = false;
+  }
+  updateAplantWidgetCards();
+}
+
+async function sendAplantWidgetCmd(cmd) {
+  if (!cmd) return;
+  try {
+    await fetch(`${APLANT_BRIDGE_URL}/cmd`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cmd })
+    });
+  } catch (_) {}
+  setTimeout(pollAplantState, 220);
+}
+
+widgetsCanvas?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-aplant-cmd]");
+  if (!btn || btn.disabled) return;
+  e.stopPropagation();
+  sendAplantWidgetCmd(btn.dataset.aplantCmd);
+});
+
 function updateWidgetsTick() {
   document.querySelectorAll(".widget-card").forEach((card) => {
-    if (card.classList.contains("dragging")) return;
+    if (card.classList.contains("dragging") || card.dataset.wtype === "aplant") return;
     const w = placedWidgets.find((x) => x.id === card.dataset.wid);
     if (w) card.innerHTML = buildWidgetInnerHtml(w);
   });
@@ -339,6 +461,7 @@ function openGallery() {
       });
       saveWidgetsData();
       renderWidgets();
+      if (wt.type === "aplant") pollAplantState();
     });
     list.appendChild(btn);
   });
@@ -441,7 +564,9 @@ window.addEventListener("resize", scheduleSyncRects);
     await loadWidgetsData();
     await fetchAgenda();
     renderWidgets();
+    pollAplantState();
     setInterval(updateWidgetsTick, 1000);
+    setInterval(pollAplantState, 900);
     setInterval(fetchAgenda, 5 * 60 * 1000);
   }
 })();

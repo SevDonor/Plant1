@@ -1,0 +1,156 @@
+{
+  "version": 1,
+  "default_style": {
+    "name": "Island Aura Mặc định",
+    "expression": "normal",
+    "eye_color": "#FFFFFF",
+    "glow_color": "#38BDF8",
+    "aurora_left": "#14B8FF",
+    "aurora_mid": "#2563EB",
+    "aurora_right": "#6D28D9",
+    "glow_intensity": 1.0,
+    "glow_up": true,
+    "badge_icon": "",
+    "badge_text": ""
+  },
+  "rules": [
+    {
+      "id": "pose_tipped",
+      "name": "Chậu bị ngã (Cam đỏ cảnh báo)",
+      "enabled": true,
+      "priority": 95,
+      "conditions": [
+        {
+          "metric": "pose_state",
+          "op": "==",
+          "value": "TIPPED_VERTICAL"
+        }
+      ],
+      "expression": "sad",
+      "eye_color": "#FFEDD5",
+      "glow_color": "#F97316",
+      "aurora_left": "#F97316",
+      "aurora_mid": "#EF4444",
+      "aurora_right": "#DC2626",
+      "glow_intensity": 1.25,
+      "glow_up": true,
+      "badge_icon": "⚠",
+      "badge_text": "Ngã"
+    },
+    {
+      "id": "watering_love",
+      "name": "Đang tưới nước (Hồng tím yêu thích)",
+      "enabled": true,
+      "priority": 90,
+      "conditions": [
+        {
+          "metric": "pump_phase",
+          "op": "==",
+          "value": "PUMPING_3S"
+        }
+      ],
+      "expression": "love",
+      "eye_color": "#FFF1F2",
+      "glow_color": "#F43F5E",
+      "aurora_left": "#38BDF8",
+      "aurora_mid": "#EC4899",
+      "aurora_right": "#8B5CF6",
+      "glow_intensity": 1.25,
+      "glow_up": true,
+      "badge_icon": "💧",
+      "badge_text": "Tưới"
+    },
+    {
+      "id": "tank_empty",
+      "name": "Cạn bình nước (Vàng cam)",
+      "enabled": true,
+      "priority": 85,
+      "conditions": [
+        {
+          "metric": "tank_ok",
+          "op": "==",
+          "value": "false"
+        }
+      ],
+      "expression": "thirsty",
+      "eye_color": "#FEF3C7",
+      "glow_color": "#F59E0B",
+      "aurora_left": "#F59E0B",
+      "aurora_mid": "#EF4444",
+      "aurora_right": "#B91C1C",
+      "glow_intensity": 1.15,
+      "glow_up": true,
+      "badge_icon": "⚠️",
+      "badge_text": "Cạn"
+    },
+    {
+      "id": "soil_dry",
+      "name": "Đất khô (< 35% · Vàng hổ phách)",
+      "enabled": true,
+      "priority": 80,
+      "conditions": [
+        {
+          "metric": "soil_pct",
+          "op": "<",
+          "value": 35
+        }
+      ],
+      "expression": "thirsty",
+      "eye_color": "#FEF9C3",
+      "glow_color": "#F59E0B",
+      "aurora_left": "#FBBF24",
+      "aurora_mid": "#F59E0B",
+      "aurora_right": "#EA580C",
+      "glow_intensity": 1.1,
+      "glow_up": true,
+      "badge_icon": "🏜️",
+      "badge_text": "Khô"
+    },
+    {
+      "id": "hot_sunset",
+      "name": "Nóng (>= 33°C · Cam đỏ hoàng hôn)",
+      "enabled": true,
+      "priority": 65,
+      "conditions": [
+        {
+          "metric": "temp_c",
+          "op": ">=",
+          "value": 33
+        }
+      ],
+      "expression": "thirsty",
+      "eye_color": "#FEF3C7",
+      "glow_color": "#FB923C",
+      "aurora_left": "#F59E0B",
+      "aurora_mid": "#F97316",
+      "aurora_right": "#E11D48",
+      "glow_intensity": 1.15,
+      "glow_up": true,
+      "badge_icon": "🔥",
+      "badge_text": "Nóng"
+    },
+    {
+      "id": "dark_night",
+      "name": "Trời tối (< 10 Lux · Tím đêm dịu)",
+      "enabled": true,
+      "priority": 55,
+      "conditions": [
+        {
+          "metric": "light_lux",
+          "op": "<",
+          "value": 10
+        }
+      ],
+      "expression": "sleep",
+      "eye_color": "#C7D2FE",
+      "glow_color": "#818CF8",
+      "aurora_left": "#312E81",
+      "aurora_mid": "#4F46E5",
+      "aurora_right": "#1E1B4B",
+      "glow_intensity": 0.75,
+      "glow_up": false,
+      "badge_icon": "🌙",
+      "badge_text": "Tối"
+    }
+  ]
+}
